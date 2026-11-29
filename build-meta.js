@@ -1,7 +1,7 @@
 window.__WEGROW_BUILD_META__ = {
-  commit: "31d2de5",
-  source_commit: "31d2de5dc41caa350d35482081b2823c053991d5",
-  deployed_at: "2026-11-29T01:47:19Z",
+  commit: "bba2f1a",
+  source_commit: "bba2f1ad3cf2a6780501e132786f653869f1d491",
+  deployed_at: "2026-11-29T01:48:32Z",
   frontend_bundle_deployed: "pass",
   photo_storage_check: "not_checked"
 };
