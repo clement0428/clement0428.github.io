@@ -1853,24 +1853,55 @@
     }
     container.append(item);
   }
-  async function loadAutomaticForecast(farmId) {
+  let automaticForecastRequest = 0;
+  let automaticForecastHorizon = 7;
+  async function loadAutomaticForecast(farmId, horizonDays = 7) {
+    const requestId = ++automaticForecastRequest;
+    automaticForecastHorizon = horizonDays;
     const body = document.getElementById('automaticForecastBody');
     if (!body) return;
     try {
-      const res = await apiFetch(`/api/customer/farms/${encodeURIComponent(farmId)}/my-automatic-harvest-forecast`, { cache: 'no-store' });
+      const res = await apiFetch(`/api/customer/farms/${encodeURIComponent(farmId)}/my-daily-harvest-report?horizon_days=${horizonDays}`, { cache: 'no-store' });
       if (!res.ok) throw new Error(String(res.status));
       const data = await res.json();
+      if (requestId !== automaticForecastRequest) return;
       const zones = data.zones || [];
       body.replaceChildren();
+      const reportStamp = document.createElement('p');
+      reportStamp.className = 'empty-note';
+      reportStamp.textContent = data.report_id
+        ? `收穫報告：${data.report_date}｜產生時間：${fmtDateTime(data.computed_at)}｜每日 07:00 更新${data.status === 'stale' ? '（今日尚未更新，以下為前次報告）' : ''}`
+        : '今日收穫報告待更新；資料不足不代表零產量。';
+      body.append(reportStamp);
+      const periods = document.createElement('div');
+      periods.setAttribute('aria-label', '收穫預測期間');
+      for (const days of [7, 14, 28]) {
+        const button = document.createElement('button'); button.type = 'button';
+        button.textContent = `未來 ${days} 天`; button.disabled = days === horizonDays;
+        button.style.marginRight = '8px';
+        button.addEventListener('click', () => loadAutomaticForecast(farmId, days));
+        periods.append(button);
+      }
+      body.append(periods);
       if (!zones.length) {
-        body.innerHTML = '<p class="empty-note">尚未設定可自動估算的分區。</p>';
+        const note = document.createElement('p'); note.className = 'empty-note';
+        note.textContent = '尚未設定可自動估算的認養分區。'; body.append(note);
         return;
       }
       for (const entry of zones) renderAutomaticForecastItem(body, entry);
     } catch {
+      if (requestId !== automaticForecastRequest) return;
       body.innerHTML = '<p class="empty-note">自動預期收穫暫時無法載入。</p>';
     }
   }
+  function refreshVisibleHarvestReport() {
+    const tab = document.getElementById('tabHarvest');
+    if (!document.hidden && currentFarmId && getToken() && tab && !tab.classList.contains('hidden')) {
+      loadAutomaticForecast(currentFarmId, automaticForecastHorizon);
+    }
+  }
+  setInterval(refreshVisibleHarvestReport, 60000);
+  document.addEventListener('visibilitychange', refreshVisibleHarvestReport);
   // 「本產季區域初估」——整場/整區層級的暫定總量，跟下面「個人自動預期收穫」
   // 「已核定寄送分配」完全獨立，不讀取也不影響客戶個人認養份額的歸屬與分配。
   function renderSeasonYieldPreviewZone(container, zone) {
@@ -2287,3 +2318,4 @@
 
 </body>
 </html>
+
